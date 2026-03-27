@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: CC0-1.0 -->
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Symbol Graph: {{TITLE}}</title>
+<style>
+{{STYLE_CSS}}
+</style>
+</head>
+<body>
+<div id="app">
+    <div id="menubar">
+        <span class="menu-title">{{TITLE}}</span>
+        <div class="menu-item" id="menu-view">
+            <button>View</button>
+            <div class="menu-dropdown">
+                <button data-action="view-full"><span class="radio-dot active" id="dot-full"></span> Full</button>
+                <button data-action="view-summary"><span class="radio-dot" id="dot-summary"></span> Summary</button>
+                <div class="separator"></div>
+                <button data-action="view-reset">Reset View</button>
+                <button data-action="toggle-sidebar">Toggle Sidebar</button>
+            </div>
+        </div>
+        <div class="menu-item" id="menu-history">
+            <button>History</button>
+            <div class="menu-dropdown">
+                <button data-action="history-back">Back</button>
+                <button data-action="history-forward">Forward</button>
+                <div class="separator"></div>
+                <button data-action="history-clear">Clear</button>
+            </div>
+        </div>
+        <div class="menu-item" id="menu-help">
+            <button>Help</button>
+            <div class="menu-dropdown">
+                <button data-action="help-keys">Keys</button>
+                <button data-action="help-binary">Binary</button>
+            </div>
+        </div>
+        <div class="menu-spacer"></div>
+        <div class="graph-search">
+            <span class="search-icon">&#x1F50D;</span>
+            <input id="search" type="text" placeholder="Search graph..." autocomplete="off" spellcheck="false">
+        </div>
+    </div>
+    <div id="main">
+        <div id="sidebar">
+            <div id="sidebar-header">
+                <input id="sidebar-search" type="text" placeholder="Filter symbols..." autocomplete="off" spellcheck="false">
+                <button id="sidebar-sort" title="Sort by connections">&#x21C5;</button>
+                <button id="sidebar-toggle" title="Collapse sidebar">&#x25C0;</button>
+            </div>
+            <div id="sidebar-filters">
+                <select id="filter-kind" title="Filter by kind">
+                    <option value="">All kinds</option>
+                    <option value="user">User</option>
+                    <option value="stdlib">Stdlib</option>
+                    <option value="dependency">Dependency</option>
+                    <option value="runtime">Runtime / C</option>
+                    <option value="imported">Imported</option>
+                    <option value="data">Data</option>
+                    <option value="disconnected">Disconnected</option>
+                </select>
+                <select id="filter-conn" title="Filter by connectedness">
+                    <option value="">All connections</option>
+                    <option value="disconnected">Disconnected</option>
+                    <option value="entry">Entry</option>
+                    <option value="terminal">Terminal</option>
+                    <option value="data">Data</option>
+                    <option value="intermediate">Intermediate</option>
+                    <option value="fanout">Fanout</option>
+                    <option value="strict-recursive">Strict Recursive</option>
+                    <option value="weak-recursive">Weak Recursive</option>
+                    <option value="opaque">Opaque (imported)</option>
+                </select>
+            </div>
+            <div id="sidebar-content"></div>
+        </div>
+        <button id="sidebar-expand-btn" title="Show sidebar">&#x25B6;</button>
+        <div id="graph-container">
+            <div id="sigma-container">
+                <canvas id="edge-overlay" style="position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:0;"></canvas>
+                <canvas id="label-overlay" style="position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:1;"></canvas>
+            </div>
+            <div id="legend">
+                <div class="legend-heading">Nodes</div>
+                <div class="legend-item"><span class="legend-dot" style="background:#6b7280"></span> Disconnected</div>
+                <div class="legend-item"><span class="legend-dot" style="background:#42d68c"></span> Entry</div>
+                <div class="legend-item"><span class="legend-dot" style="background:#f87171"></span> Terminal</div>
+                <div class="legend-item"><span class="legend-dot" style="background:#fb923c"></span> Data</div>
+                <div class="legend-item"><span class="legend-dot" style="background:#94a3b8"></span> Intermediate</div>
+                <div class="legend-item"><span class="legend-dot" style="background:#facc15"></span> Fanout</div>
+                <div class="legend-item"><span class="legend-dot" style="background:#e879f9"></span> Strict Recursive</div>
+                <div class="legend-item"><span class="legend-dot" style="background:#a78bfa"></span> Weak Recursive</div>
+                <div class="legend-item"><span class="legend-dot" style="background:#c47035"></span> Opaque (imported)</div>
+                <div class="legend-heading">Edges</div>
+                <div class="legend-item"><span class="legend-line-gradient"></span> Control Flow</div>
+                <div class="legend-item"><span class="legend-line" style="background:#fb923c"></span> Data Reference</div>
+                <div class="legend-item"><span class="legend-line" style="background:#42d68c"></span> Recursive</div>
+            </div>
+            <div id="backtrace">
+                <div id="backtrace-header">
+                    <span id="backtrace-title">History</span>
+                    <div id="backtrace-actions">
+                        <button id="bt-back" title="Back (Alt+Left)">&#x25C0;</button>
+                        <button id="bt-forward" title="Forward (Alt+Right)">&#x25B6;</button>
+                        <button id="bt-clear" title="Clear history">Clear</button>
+                        <button id="bt-collapse" title="Collapse history">&#x25BC;</button>
+                    </div>
+                </div>
+                <div id="backtrace-content"></div>
+            </div>
+            <div id="zoom-controls">
+                <button id="zoom-in" title="Zoom in (+)">+</button>
+                <button id="zoom-out" title="Zoom out (&minus;)">&minus;</button>
+                <select id="zoom-granularity" title="Zoom step size">
+                    <option value="0.99" data-full="0.99 (slow)">0.99</option>
+                    <option value="0.98">0.98</option>
+                    <option value="0.96">0.96</option>
+                    <option value="0.93">0.93</option>
+                    <option value="0.87">0.87</option>
+                    <option value="0.70" selected data-full="0.70 (default)">0.70</option>
+                    <option value="0.50">0.50</option>
+                    <option value="0.25">0.25</option>
+                    <option value="0.10" data-full="0.10 (fast)">0.10</option>
+                </select>
+            </div>
+            <div id="minimap"><canvas id="minimap-canvas"></canvas><div id="minimap-viewport"></div></div>
+        </div>
+        <div id="detail-panel" class="hidden">
+            <div id="detail-header">
+                <h2 id="detail-title"></h2>
+                <button id="close-detail">&times;</button>
+            </div>
+            <div id="detail-content"></div>
+        </div>
+    </div>
+    <div id="statsbar"></div>
+    <div id="help-modal" class="hidden">
+        <div id="help-modal-inner">
+            <div id="help-modal-header">
+                <h2 id="help-modal-title"></h2>
+                <button id="close-help-modal">&times;</button>
+            </div>
+            <div id="help-modal-content"></div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/graphology@0.25.4/dist/graphology.umd.min.js" integrity="sha256-ZB6gR+L0FN6tmZdp1iVnzjxvHdwzTx5yi9XtsZ0zeXc=" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/sigma@2.4.0/build/sigma.min.js" integrity="sha256-qGt+s1eOkCjuhNeSvyDxUD8DNc52nVrUVCUtwKV4dhg=" crossorigin="anonymous"></script>
+
+<script>
+const DATA = {{DATA_JSON}};
+</script>
+<script>
+{{GRAPH_JS}}
+</script>
+<script>
+{{META_JS}}
+</script>
+<script>
+{{UI_JS}}
+</script>
+<script>
+{{OVERLAY_JS}}
+</script>
+</body>
+</html>
